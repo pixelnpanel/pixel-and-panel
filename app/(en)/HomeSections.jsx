@@ -2,9 +2,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ChevronDown, MapPin, Star } from "lucide-react";
 import HomeHeroSlideshow from "@/components/sections/HomeHeroSlideshow";
-import { portfolioProjects } from "@/lib/portfolio-projects";
-import { portfolioProjectsEs } from "@/lib/portfolio-projects-es";
-import { GOOGLE_REVIEWS } from "@/lib/reviews";
+import HomeReviewsGallery from "@/components/sections/HomeReviewsGallery";
+import { attachReviewImages } from "@/lib/review-images";
+import { GOOGLE_REVIEWS, reviews } from "@/lib/reviews";
 import { resolveCategoryImage } from "@/lib/signage/data";
 
 const COPY = {
@@ -12,10 +12,18 @@ const COPY = {
     heading: "Custom signs & print that get your business noticed.",
     intro: "From banners and yard signs to business printing and displays, Pixel & Panel helps businesses stand out. Serving Houston and Southeast Texas, with nationwide shipping on eligible products.",
     shop: "Shop Signs & Print", quote: "Get a Quote", digital: "Websites & Google",
-    paths: { shop: "/signage", quote: "/quote-request", digital: "/digital", portfolio: "/portfolio", pricing: "/pricing", check: "/free-visibility-check", shipping: "/shipping-policy" },
-    reviews: "Read customer reviews on Google",
+    paths: { shop: "/signage", quote: "/quote-request", digital: "/digital", pricing: "/pricing", check: "/free-visibility-check", shipping: "/shipping-policy" },
+    reviews: "See customer reviews and project samples",
+    googleReviews: "Read customer reviews on Google",
     featured: "Explore signs, print & displays", all: "Browse the full catalog",
-    work: "Work for real businesses", workLink: "See the portfolio",
+    reviewProjects: [
+      ["retresia-hughes", "Custom event tent", "Black and purple Hazed by Huez canopy tent and branded table cover"],
+      ["mohammed-anwar", "Business cards", "Blue and white RE/MAX business cards designed for Mohammed Anwar"],
+      ["viviana-alvarado", "Retractable banner", "Front and back of the Aquavita Systems retractable banner"],
+      ["jafeth-velasquez", "Window graphics", "JC Repair Pro logo and service lettering installed on a storefront window", "center"],
+      ["jennifer-roebuck", "Vehicle decal", "Custom memorial decal applied to the rear window of a black pickup truck"],
+      ["sarah-warren", "Feather flag sample", "Sample yellow feather flag next to a food truck"],
+    ],
     online: "Help customers find you online", onlineText: "Get a website that makes it easy to call or request a quote, and help nearby customers find your business on Google.",
     pricing: "Compare website packages", check: "Get a free visibility check",
     order: "From first idea to finished order",
@@ -32,10 +40,18 @@ const COPY = {
     heading: "Letreros e impresos personalizados para destacar tu negocio.",
     intro: "Desde banners y letreros para jardín hasta impresos y exhibidores, Pixel & Panel ayuda a tu negocio a destacar. Atendemos Houston y el sureste de Texas, con envío nacional en productos elegibles.",
     shop: "Ver letreros e impresos", quote: "Pedir cotización", digital: "Sitios web y Google",
-    paths: { shop: "/es/letreros", quote: "/es/solicitar-cotizacion", digital: "/es/servicios-digitales", portfolio: "/es/portafolio", pricing: "/es/precios", check: "/es/chequeo-gratis-de-visibilidad", shipping: "/es/politica-de-envio" },
-    reviews: "Lee las reseñas de clientes en Google",
+    paths: { shop: "/es/letreros", quote: "/es/solicitar-cotizacion", digital: "/es/servicios-digitales", pricing: "/es/precios", check: "/es/chequeo-gratis-de-visibilidad", shipping: "/es/politica-de-envio" },
+    reviews: "Ver reseñas y ejemplos de proyectos",
+    googleReviews: "Lee las reseñas de clientes en Google",
     featured: "Explora letreros, impresos y exhibidores", all: "Ver el catálogo completo",
-    work: "Proyectos para negocios reales", workLink: "Ver el portafolio",
+    reviewProjects: [
+      ["viviana-alvarado", "Banner retráctil", "Frente y reverso del banner retráctil de Aquavita Systems"],
+      ["retresia-hughes", "Carpa personalizada", "Carpa negra y morada de Hazed by Huez con mantel de la marca"],
+      ["mohammed-anwar", "Tarjetas de presentación", "Tarjetas de presentación azules y blancas de RE/MAX para Mohammed Anwar"],
+      ["jafeth-velasquez", "Gráficos para vitrinas", "Logotipo de JC Repair Pro y lista de servicios instalados en la vitrina del local", "center"],
+      ["jennifer-roebuck", "Vinilo para vehículos", "Vinilo conmemorativo personalizado en la ventana trasera de una camioneta negra"],
+      ["sarah-warren", "Ejemplo de bandera pluma", "Ejemplo de bandera pluma amarilla junto a un camión de comida"],
+    ],
     online: "Ayuda a tus clientes a encontrarte en internet", onlineText: "Crea un sitio web donde tus clientes puedan llamar o pedir una cotización, y facilita que te encuentren en Google.",
     pricing: "Comparar paquetes web", check: "Pedir un chequeo gratis",
     order: "De la idea al pedido terminado",
@@ -48,6 +64,11 @@ const COPY = {
     shipping: "Ver opciones de envío y entrega", faq: "Preguntas antes de hacer un pedido",
     final: "¿Qué proyecto tienes en mente?", finalText: "Cuéntanos qué necesitas y para cuándo. Te ayudaremos a elegir y confirmaremos tu cotización.",
   },
+};
+
+const HOME_REVIEW_EXCERPTS = {
+  "retresia-hughes": "They designed and completed my Hazed by Huez custom tent in just a few days, and the finished product exceeded every expectation I had.",
+  "mohammed-anwar": "They listened closely to my branding requirements and delivered multiple unique concepts for my business card. Their attention to detail, typography, and color theory is excellent.",
 };
 
 const PRODUCTS = [
@@ -89,7 +110,22 @@ const heroAction = "inline-flex min-h-11 items-center justify-center gap-2 round
 export default function HomeSections({ faqs, categories, locale = "en" }) {
   const copy = COPY[locale];
   const spanish = locale === "es";
-  const projects = (spanish ? portfolioProjectsEs : portfolioProjects).filter((project) => !project.isSample);
+  const homeReviews = attachReviewImages(copy.reviewProjects.flatMap(([slug, project, imageAlt, imagePosition = "top"]) => {
+    const review = reviews.find((entry) => entry.slug === slug);
+    if (!review) return [];
+    const excerpt = HOME_REVIEW_EXCERPTS[slug] || review.excerpt;
+    return [{
+      slug,
+      project,
+      imageAlt,
+      imagePosition,
+      name: review.name,
+      language: review.language || "en",
+      text: excerpt || review.quote,
+      isExcerpt: Boolean(excerpt),
+    }];
+  })).filter((review) => review.image);
+  const hasHomeReviews = homeReviews.length > 0;
   const heroSlides = HERO_CATEGORIES.flatMap(([slug, en, es]) => {
     const image = resolveCategoryImage(slug);
     if (!image) return [];
@@ -127,8 +163,9 @@ export default function HomeSections({ faqs, categories, locale = "en" }) {
 
       <div className="border-y border-stone-200 bg-white">
         <div className={shell}>
-          <a className={textLink + " py-3 text-sm"} href={GOOGLE_REVIEWS.profileUrl}>
-            <Star size={17} fill="#F59E0B" stroke="#8A4B07" aria-hidden="true" /> {copy.reviews} <ArrowRight size={15} aria-hidden="true" />
+          <a className={textLink + " py-3 text-sm"} href={hasHomeReviews ? "#google-reviews" : GOOGLE_REVIEWS.profileUrl}>
+            <Star size={17} fill="#F59E0B" stroke="#8A4B07" aria-hidden="true" />
+            {hasHomeReviews ? copy.reviews : copy.googleReviews} <ArrowRight size={15} aria-hidden="true" />
           </a>
         </div>
       </div>
@@ -149,25 +186,6 @@ export default function HomeSections({ faqs, categories, locale = "en" }) {
           ))}
         </div>
       </section>}
-
-      <section className="bg-[#FAF8F4]" aria-labelledby="home-work">
-        <div className={shell + " py-13 lg:py-20"}>
-          <div className="flex flex-wrap items-end justify-between gap-x-5">
-            <h2 id="home-work">{copy.work}</h2>
-            <Link className={textLink + " text-sm"} href={copy.paths.portfolio}>{copy.workLink} <ArrowRight size={16} aria-hidden="true" /></Link>
-          </div>
-          <div className="mt-5 grid gap-5 sm:grid-cols-2">
-            {projects.map((project) => (
-              <article key={project.slug} className="overflow-hidden rounded-xl border border-stone-200 bg-white">
-                <div className="relative aspect-[4/3] bg-[#1C1917]">
-                  <Image src={project.image} alt={project.imageAlt} fill sizes="(max-width: 639px) 95vw, 48vw" className="object-contain" />
-                </div>
-                <div className="p-4 sm:p-5"><h3 className="text-lg">{project.title}</h3><p className="mt-1 text-sm text-stone-600">{project.category}</p></div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
 
       <section className="bg-sky-50" aria-labelledby="home-digital">
         <div className={shell + " grid gap-5 py-12 md:grid-cols-2 md:items-center lg:gap-10"}>
@@ -212,6 +230,10 @@ export default function HomeSections({ faqs, categories, locale = "en" }) {
           </details>)}
         </div>
       </section>
+
+      {hasHomeReviews && <div className="border-t border-brand-line bg-brand-cream">
+        <HomeReviewsGallery className={shell + " py-12 lg:py-18"} reviews={homeReviews} locale={locale} />
+      </div>}
 
       <section className="bg-[#1C1917] py-12 text-white lg:py-16" aria-labelledby="home-quote">
         <div className={shell + " sm:flex sm:items-center sm:justify-between sm:gap-6"}>
