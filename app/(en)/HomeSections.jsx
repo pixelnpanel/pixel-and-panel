@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowRight, ChevronDown, MapPin, Star } from "lucide-react";
 import HomeHeroSlideshow from "@/components/sections/HomeHeroSlideshow";
 import HomeReviewsGallery from "@/components/sections/HomeReviewsGallery";
-import { attachReviewImages } from "@/lib/review-images";
+import { resolveReviewImage } from "@/lib/review-images";
 import { GOOGLE_REVIEWS, reviews } from "@/lib/reviews";
 import { resolveCategoryImage } from "@/lib/signage/data";
 
@@ -19,10 +19,13 @@ const COPY = {
     reviewProjects: [
       ["retresia-hughes", "Custom event tent", "Black and purple Hazed by Huez canopy tent and branded table cover"],
       ["mohammed-anwar", "Business cards", "Blue and white RE/MAX business cards designed for Mohammed Anwar"],
-      ["viviana-alvarado", "Retractable banner", "Front and back of the Aquavita Systems retractable banner"],
+      ["viviana-alvarado", "Retractable banner", "Front and back of the Aquavita Systems retractable banner", "center", "contain"],
       ["jafeth-velasquez", "Window graphics", "JC Repair Pro logo and service lettering installed on a storefront window", "center"],
       ["jennifer-roebuck", "Vehicle decal", "Custom memorial decal applied to the rear window of a black pickup truck"],
       ["sarah-warren", "Feather flag sample", "Sample yellow feather flag next to a food truck"],
+      ["rolando-gonzalez", "Yard sign sample", "Sample blue and red yard sign on a lawn", "center"],
+      ["murad-rahman", "Portfolio website", "Homepage of Hasibur Rahman Murad’s portfolio website", "center"],
+      ["fateha-afrin", "Business card sample", "Sample cream business cards with copper lettering", "center"],
     ],
     online: "Help customers find you online", onlineText: "Get a website that makes it easy to call or request a quote, and help nearby customers find your business on Google.",
     pricing: "Compare website packages", check: "Get a free visibility check",
@@ -45,12 +48,15 @@ const COPY = {
     googleReviews: "Lee las reseñas de clientes en Google",
     featured: "Explora letreros, impresos y exhibidores", all: "Ver el catálogo completo",
     reviewProjects: [
-      ["viviana-alvarado", "Banner retráctil", "Frente y reverso del banner retráctil de Aquavita Systems"],
+      ["viviana-alvarado", "Banner retráctil", "Frente y reverso del banner retráctil de Aquavita Systems", "center", "contain"],
       ["retresia-hughes", "Carpa personalizada", "Carpa negra y morada de Hazed by Huez con mantel de la marca"],
       ["mohammed-anwar", "Tarjetas de presentación", "Tarjetas de presentación azules y blancas de RE/MAX para Mohammed Anwar"],
       ["jafeth-velasquez", "Gráficos para vitrinas", "Logotipo de JC Repair Pro y lista de servicios instalados en la vitrina del local", "center"],
       ["jennifer-roebuck", "Vinilo para vehículos", "Vinilo conmemorativo personalizado en la ventana trasera de una camioneta negra"],
       ["sarah-warren", "Ejemplo de bandera pluma", "Ejemplo de bandera pluma amarilla junto a un camión de comida"],
+      ["rolando-gonzalez", "Ejemplo de letrero para jardín", "Letrero azul y rojo de muestra colocado en el césped", "center"],
+      ["murad-rahman", "Portafolio web", "Página de inicio del portafolio web de Hasibur Rahman Murad", "center"],
+      ["fateha-afrin", "Ejemplo de tarjeta de presentación", "Tarjetas de presentación de muestra en color crema con letras color cobre", "center"],
     ],
     online: "Ayuda a tus clientes a encontrarte en internet", onlineText: "Crea un sitio web donde tus clientes puedan llamar o pedir una cotización, y facilita que te encuentren en Google.",
     pricing: "Comparar paquetes web", check: "Pedir un chequeo gratis",
@@ -69,6 +75,11 @@ const COPY = {
 const HOME_REVIEW_EXCERPTS = {
   "retresia-hughes": "They designed and completed my Hazed by Huez custom tent in just a few days, and the finished product exceeded every expectation I had.",
   "mohammed-anwar": "They listened closely to my branding requirements and delivered multiple unique concepts for my business card. Their attention to detail, typography, and color theory is excellent.",
+};
+
+const HOME_REVIEW_SAMPLE_IMAGES = {
+  "rolando-gonzalez": "/images/portfolio/yard-sign-qr-campaign-concept.webp",
+  "fateha-afrin": "/images/signage/business-cards/business-cards-beaumont-tx.webp",
 };
 
 const PRODUCTS = [
@@ -110,21 +121,25 @@ const heroAction = "inline-flex min-h-11 items-center justify-center gap-2 round
 export default function HomeSections({ faqs, categories, locale = "en" }) {
   const copy = COPY[locale];
   const spanish = locale === "es";
-  const homeReviews = attachReviewImages(copy.reviewProjects.flatMap(([slug, project, imageAlt, imagePosition = "top"]) => {
+  const homeReviews = copy.reviewProjects.flatMap(([slug, project, imageAlt, imagePosition = "top", imageFit = "cover"]) => {
     const review = reviews.find((entry) => entry.slug === slug);
     if (!review) return [];
+    const image = HOME_REVIEW_SAMPLE_IMAGES[slug] || resolveReviewImage(slug);
+    if (!image) return [];
     const excerpt = HOME_REVIEW_EXCERPTS[slug] || review.excerpt;
     return [{
       slug,
       project,
+      image,
       imageAlt,
       imagePosition,
+      imageFit,
       name: review.name,
       language: review.language || "en",
       text: excerpt || review.quote,
       isExcerpt: Boolean(excerpt),
     }];
-  })).filter((review) => review.image);
+  });
   const hasHomeReviews = homeReviews.length > 0;
   const heroSlides = HERO_CATEGORIES.flatMap(([slug, en, es]) => {
     const image = resolveCategoryImage(slug);

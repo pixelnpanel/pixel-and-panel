@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Star } from "lucide-react";
+import { ArrowUpRight, Star } from "lucide-react";
 import { GOOGLE_REVIEWS } from "@/lib/reviews";
 
 const COPY = {
@@ -11,29 +11,25 @@ const COPY = {
     heading: "The work, in our customers’ words",
     rating: `${GOOGLE_REVIEWS.rating} out of 5 stars`,
     readAll: `Read all ${GOOGLE_REVIEWS.count} reviews on Google`,
-    source: "Google review",
     excerpt: "Google review excerpt",
     stars: "5 out of 5 stars",
-    previous: "Previous review",
-    next: "Next review",
-    select: "Choose a project review",
+    carousel: "Customer reviews and project photos",
   },
   es: {
     platform: "Reseñas de Google",
     heading: "Nuestro trabajo en palabras de nuestros clientes",
     rating: `${GOOGLE_REVIEWS.rating} de 5 estrellas`,
     readAll: `Lee las ${GOOGLE_REVIEWS.count} reseñas en Google`,
-    source: "Reseña de Google",
     excerpt: "Extracto de una reseña de Google",
     stars: "5 de 5 estrellas",
-    previous: "Reseña anterior",
-    next: "Siguiente reseña",
-    select: "Elige la reseña de un proyecto",
+    carousel: "Reseñas y fotos de proyectos",
   },
 };
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-deep";
-const ARROW_BUTTON = "pointer-events-auto grid size-11 place-items-center rounded-full border border-white/50 bg-brand-navy/85 text-white hover:bg-brand-navy focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+const REVIEW_SET = "m-0 flex w-max shrink-0 list-none gap-4 p-0 pr-4";
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+const PIXELS_PER_MILLISECOND = 0.036;
 
 function ReviewStars() {
   return (
@@ -44,13 +40,134 @@ function ReviewStars() {
 }
 
 export default function HomeReviewsGallery({ className, locale, reviews }) {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const review = reviews[activeIndex];
+  const railRef = useRef(null);
+  const originalRef = useRef(null);
+  const cycleWidthRef = useRef(0);
+  const swipeUntil = useRef(0);
+  const [keyboardFocused, setKeyboardFocused] = useState(false);
+  const [hovered, setHovered] = useState(false);
   const copy = COPY[locale];
+  // Four desktop cards cover the maximum width of the homepage container.
+  const canLoop = reviews.length >= 4;
 
-  function moveReview(direction) {
-    setActiveIndex((index) => (index + direction + reviews.length) % reviews.length);
+  useEffect(() => {
+    if (!canLoop) return;
+
+    const rail = railRef.current;
+    const original = originalRef.current;
+
+    function measureCycle() {
+      const width = original.getBoundingClientRect().width;
+      const previousWidth = cycleWidthRef.current;
+      if (!width || width === previousWidth) return;
+
+      const progress = previousWidth ? (rail.scrollLeft % previousWidth) / previousWidth : 0;
+      cycleWidthRef.current = width;
+      rail.scrollLeft = width + progress * width;
+    }
+
+    function wrapNativeScroll() {
+      const width = cycleWidthRef.current;
+      if (!width) return;
+
+      // Move to the matching position one set away before the rail reaches an end.
+      const position = rail.scrollLeft;
+      if (position < width / 2) rail.scrollLeft = position + width;
+      if (position >= width * 2) rail.scrollLeft = position - width;
+    }
+
+    measureCycle();
+    const resize = new ResizeObserver(measureCycle);
+    resize.observe(original);
+    rail.addEventListener("scroll", wrapNativeScroll, { passive: true });
+
+    return () => {
+      resize.disconnect();
+      rail.removeEventListener("scroll", wrapNativeScroll);
+    };
+  }, [canLoop]);
+
+  useEffect(() => {
+    if (!canLoop || keyboardFocused || hovered) return;
+
+    const rail = railRef.current;
+    const motion = window.matchMedia(REDUCED_MOTION);
+    let visible = false;
+    let frame;
+    let previousTime;
+    let cycleWidth;
+    let position;
+
+    function advance(time) {
+      if (cycleWidth !== cycleWidthRef.current || time < swipeUntil.current) {
+        cycleWidth = cycleWidthRef.current;
+        position = rail.scrollLeft;
+      } else if (previousTime !== undefined) {
+        const distance = Math.min(time - previousTime, 50) * PIXELS_PER_MILLISECOND;
+        position += distance;
+        if (position >= cycleWidth * 2) position -= cycleWidth;
+        rail.scrollLeft = position;
+      }
+      previousTime = time;
+      frame = requestAnimationFrame(advance);
+    }
+
+    function syncPlayback() {
+      cancelAnimationFrame(frame);
+      if (!visible || motion.matches) return;
+
+      cycleWidth = cycleWidthRef.current;
+      position = rail.scrollLeft;
+      previousTime = undefined;
+      frame = requestAnimationFrame(advance);
+    }
+
+    const intersection = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      syncPlayback();
+    });
+    intersection.observe(rail);
+    motion.addEventListener("change", syncPlayback);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      intersection.disconnect();
+      motion.removeEventListener("change", syncPlayback);
+    };
+  }, [canLoop, hovered, keyboardFocused]);
+
+  function accommodateSwipe() {
+    // Let native swipe momentum settle before resuming the loop.
+    swipeUntil.current = performance.now() + 1000;
   }
+
+  const cards = reviews.map((review) => (
+    <li key={review.slug} className="flex w-[min(82vw,22rem)] shrink-0">
+      <figure className="m-0 flex w-full flex-col rounded-2xl border border-brand-line bg-white p-5 shadow-card">
+        <div className="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1">
+          <ReviewStars />
+          <span className="sr-only">{copy.stars}</span>
+          {review.isExcerpt && <span className="text-xs font-medium text-brand-muted">{copy.excerpt}</span>}
+        </div>
+        <blockquote lang={review.language} className="mt-3 mb-5 text-sm leading-6 text-pretty text-brand-dark sm:text-base">
+          &ldquo;{review.text}&rdquo;
+        </blockquote>
+        <div className="relative mt-auto aspect-[2/1] overflow-hidden rounded-lg bg-brand-cream">
+          <Image
+            src={review.image}
+            alt={review.imageAlt}
+            fill
+            sizes="(max-width: 429px) 72vw, 310px"
+            style={{ objectFit: review.imageFit, objectPosition: review.imagePosition }}
+          />
+        </div>
+        <figcaption className="mt-4">
+          <span className="block text-sm font-bold text-brand-navy">{review.name}</span>
+          <span className="text-sm text-brand-muted">{review.project}</span>
+        </figcaption>
+      </figure>
+    </li>
+  ));
 
   return (
     <section className={className} aria-labelledby="home-reviews-heading">
@@ -69,63 +186,30 @@ export default function HomeReviewsGallery({ className, locale, reviews }) {
         </a>
       </div>
 
-      <figure id="home-review-project" aria-label={review.project} className="m-0 grid overflow-hidden rounded-2xl bg-brand-navy shadow-card lg:grid-cols-[1.1fr_1fr]">
-        <div className="relative aspect-[5/4] overflow-hidden bg-white lg:aspect-auto lg:min-h-96 xl:min-h-[29rem]">
-          <Image
-            key={review.slug}
-            src={review.image}
-            alt={review.imageAlt}
-            fill
-            sizes="(max-width: 1023px) 94vw, (max-width: 1376px) 49vw, 680px"
-            className="object-cover"
-            style={{ objectPosition: review.imagePosition }}
-          />
-          {reviews.length > 1 && (
-            <div className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-between px-3 sm:px-4">
-              <button type="button" aria-label={copy.previous} className={ARROW_BUTTON} onClick={() => moveReview(-1)}>
-                <ArrowLeft size={20} aria-hidden="true" />
-              </button>
-              <button type="button" aria-label={copy.next} className={ARROW_BUTTON} onClick={() => moveReview(1)}>
-                <ArrowRight size={20} aria-hidden="true" />
-              </button>
-            </div>
-          )}
+      <div
+        ref={railRef}
+        id="home-review-carousel"
+        role="group"
+        aria-label={copy.carousel}
+        tabIndex={0}
+        className={`-mx-5 overflow-x-auto overscroll-x-contain px-5 pt-1 pb-3 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:-mx-12 lg:px-12 ${FOCUS}`}
+        onPointerEnter={(event) => {
+          if (event.pointerType === "mouse") setHovered(true);
+        }}
+        onPointerLeave={() => setHovered(false)}
+        onFocus={(event) => setKeyboardFocused(event.currentTarget.matches(":focus-visible"))}
+        onBlur={() => setKeyboardFocused(false)}
+        onTouchStart={accommodateSwipe}
+        onTouchMove={accommodateSwipe}
+        onTouchEnd={accommodateSwipe}
+        onTouchCancel={accommodateSwipe}
+      >
+        <div className="flex w-max">
+          {canLoop && <ul aria-hidden="true" className={REVIEW_SET}>{cards}</ul>}
+          <ul ref={originalRef} className={REVIEW_SET}>{cards}</ul>
+          {canLoop && <ul aria-hidden="true" className={REVIEW_SET}>{cards}</ul>}
         </div>
-        <figcaption className="flex min-w-0 flex-col justify-center p-6 text-white sm:p-9 xl:p-12" aria-live="polite" aria-atomic="true">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-sky-100">
-            <ReviewStars />
-            <span className="sr-only">{copy.stars}</span>
-            <span>{review.isExcerpt ? copy.excerpt : copy.source}</span>
-          </div>
-          <blockquote lang={review.language} className="mt-4 font-heading text-lg leading-relaxed font-medium tracking-tight text-white sm:text-xl xl:text-2xl xl:leading-relaxed">
-            &ldquo;{review.text}&rdquo;
-          </blockquote>
-          <div className="mt-6 border-t border-white/20 pt-4">
-            <span className="block font-bold">{review.name}</span>
-            <span className="text-sm text-sky-100">{review.project}</span>
-          </div>
-        </figcaption>
-      </figure>
-
-      {reviews.length > 1 && (
-        <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3" role="group" aria-label={copy.select}>
-          {reviews.map((entry, index) => (
-            <button
-              key={entry.slug}
-              type="button"
-              aria-controls="home-review-project"
-              aria-pressed={index === activeIndex}
-              className={`flex min-w-0 flex-col items-start gap-2 rounded-xl border border-brand-line bg-white p-2 text-left text-xs font-semibold leading-tight text-brand-dark hover:border-brand-deep aria-pressed:border-brand-deep aria-pressed:bg-brand-tint sm:flex-row sm:items-center sm:gap-3 sm:text-sm ${FOCUS}`}
-              onClick={() => setActiveIndex(index)}
-            >
-              <span className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-md sm:w-16">
-                <Image src={entry.image} alt="" fill sizes="(max-width: 639px) 28vw, 64px" className="object-cover" />
-              </span>
-              <span className="wrap-break-word min-w-0">{entry.project}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      </div>
     </section>
   );
 }
