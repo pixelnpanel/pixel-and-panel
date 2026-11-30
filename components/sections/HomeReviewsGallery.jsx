@@ -1,25 +1,26 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import Image from "next/image";
 import { ArrowUpRight, Star } from "lucide-react";
 import { GOOGLE_REVIEWS } from "@/lib/reviews";
+import styles from "./HomeReviewsGallery.module.css";
 
 const COPY = {
   en: {
     platform: "Google reviews",
-    heading: "The work, in our customers’ words",
+    heading: "See why customers give us five stars",
     rating: `${GOOGLE_REVIEWS.rating} out of 5 stars`,
-    readAll: `Read all ${GOOGLE_REVIEWS.count} reviews on Google`,
+    readAll: "Read reviews on Google",
     excerpt: "Google review excerpt",
     stars: "5 out of 5 stars",
     carousel: "Customer reviews and project photos",
   },
   es: {
     platform: "Reseñas de Google",
-    heading: "Nuestro trabajo en palabras de nuestros clientes",
+    heading: "Por qué nuestros clientes nos dan cinco estrellas",
     rating: `${GOOGLE_REVIEWS.rating} de 5 estrellas`,
-    readAll: `Lee las ${GOOGLE_REVIEWS.count} reseñas en Google`,
+    readAll: "Lee las reseñas en Google",
     excerpt: "Extracto de una reseña de Google",
     stars: "5 de 5 estrellas",
     carousel: "Reseñas y fotos de proyectos",
@@ -27,9 +28,8 @@ const COPY = {
 };
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-deep";
-const REVIEW_SET = "m-0 flex w-max shrink-0 list-none gap-4 p-0 pr-4";
-const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
-const PIXELS_PER_MILLISECOND = 0.036;
+const REVIEW_SET = "m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3";
+const LOOP_SET = "motion-safe:flex motion-safe:w-max motion-safe:shrink-0 motion-safe:pr-4";
 
 function ReviewStars() {
   return (
@@ -41,108 +41,60 @@ function ReviewStars() {
 
 export default function HomeReviewsGallery({ className, locale, reviews }) {
   const railRef = useRef(null);
-  const originalRef = useRef(null);
-  const cycleWidthRef = useRef(0);
-  const swipeUntil = useRef(0);
-  const [keyboardFocused, setKeyboardFocused] = useState(false);
-  const [hovered, setHovered] = useState(false);
+  const reviewSetRef = useRef(null);
   const copy = COPY[locale];
   // Four desktop cards cover the maximum width of the homepage container.
   const canLoop = reviews.length >= 4;
+  const listClass = canLoop ? `${REVIEW_SET} ${LOOP_SET}` : REVIEW_SET;
 
   useEffect(() => {
     if (!canLoop) return;
 
     const rail = railRef.current;
-    const original = originalRef.current;
+    const reviewSet = reviewSetRef.current;
+    let cycleWidth = 0;
+    let scrollBoundary = 0;
 
-    function measureCycle() {
-      const width = original.getBoundingClientRect().width;
-      const previousWidth = cycleWidthRef.current;
-      if (!width || width === previousWidth) return;
+    function measure() {
+      const width = reviewSet.getBoundingClientRect().width;
+      const boundary = (width - rail.clientWidth) / 2;
+      if (boundary <= 0) {
+        cycleWidth = 0;
+        return;
+      }
+      if (width === cycleWidth && boundary === scrollBoundary) return;
 
-      const progress = previousWidth ? (rail.scrollLeft % previousWidth) / previousWidth : 0;
-      cycleWidthRef.current = width;
-      rail.scrollLeft = width + progress * width;
+      const progress = cycleWidth ? (rail.scrollLeft % cycleWidth) / cycleWidth : 0;
+      cycleWidth = width;
+      scrollBoundary = boundary;
+      const position = progress * width;
+      rail.scrollLeft = position < boundary ? position + width : position;
     }
 
-    function wrapNativeScroll() {
-      const width = cycleWidthRef.current;
-      if (!width) return;
+    function wrapScroll() {
+      if (!cycleWidth) return;
 
-      // Move to the matching position one set away before the rail reaches an end.
-      const position = rail.scrollLeft;
-      if (position < width / 2) rail.scrollLeft = position + width;
-      if (position >= width * 2) rail.scrollLeft = position - width;
+      // Recenter native scrolling between identical cards without touching autoplay.
+      const position = rail.scrollLeft - scrollBoundary;
+      if (position < -1 || position > cycleWidth + 1) {
+        rail.scrollLeft -= Math.floor(position / cycleWidth) * cycleWidth;
+      }
     }
 
-    measureCycle();
-    const resize = new ResizeObserver(measureCycle);
-    resize.observe(original);
-    rail.addEventListener("scroll", wrapNativeScroll, { passive: true });
+    measure();
+    const resize = new ResizeObserver(measure);
+    resize.observe(rail);
+    resize.observe(reviewSet);
+    rail.addEventListener("scroll", wrapScroll, { passive: true });
 
     return () => {
       resize.disconnect();
-      rail.removeEventListener("scroll", wrapNativeScroll);
+      rail.removeEventListener("scroll", wrapScroll);
     };
   }, [canLoop]);
 
-  useEffect(() => {
-    if (!canLoop || keyboardFocused || hovered) return;
-
-    const rail = railRef.current;
-    const motion = window.matchMedia(REDUCED_MOTION);
-    let visible = false;
-    let frame;
-    let previousTime;
-    let cycleWidth;
-    let position;
-
-    function advance(time) {
-      if (cycleWidth !== cycleWidthRef.current || time < swipeUntil.current) {
-        cycleWidth = cycleWidthRef.current;
-        position = rail.scrollLeft;
-      } else if (previousTime !== undefined) {
-        const distance = Math.min(time - previousTime, 50) * PIXELS_PER_MILLISECOND;
-        position += distance;
-        if (position >= cycleWidth * 2) position -= cycleWidth;
-        rail.scrollLeft = position;
-      }
-      previousTime = time;
-      frame = requestAnimationFrame(advance);
-    }
-
-    function syncPlayback() {
-      cancelAnimationFrame(frame);
-      if (!visible || motion.matches) return;
-
-      cycleWidth = cycleWidthRef.current;
-      position = rail.scrollLeft;
-      previousTime = undefined;
-      frame = requestAnimationFrame(advance);
-    }
-
-    const intersection = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      syncPlayback();
-    });
-    intersection.observe(rail);
-    motion.addEventListener("change", syncPlayback);
-
-    return () => {
-      cancelAnimationFrame(frame);
-      intersection.disconnect();
-      motion.removeEventListener("change", syncPlayback);
-    };
-  }, [canLoop, hovered, keyboardFocused]);
-
-  function accommodateSwipe() {
-    // Let native swipe momentum settle before resuming the loop.
-    swipeUntil.current = performance.now() + 1000;
-  }
-
   const cards = reviews.map((review) => (
-    <li key={review.slug} className="flex w-[min(82vw,22rem)] shrink-0">
+    <li key={review.slug} className={`flex min-w-0 ${canLoop ? "motion-safe:w-[min(82vw,22rem)] motion-safe:shrink-0" : ""}`}>
       <figure className="m-0 flex w-full flex-col rounded-2xl border border-brand-line bg-white p-5 shadow-card">
         <div className="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1">
           <ReviewStars />
@@ -157,7 +109,7 @@ export default function HomeReviewsGallery({ className, locale, reviews }) {
             src={review.image}
             alt={review.imageAlt}
             fill
-            sizes="(max-width: 429px) 72vw, 310px"
+            sizes="(prefers-reduced-motion: reduce) and (max-width: 639px) 90vw, (max-width: 429px) 72vw, 310px"
             style={{ objectFit: review.imageFit, objectPosition: review.imagePosition }}
           />
         </div>
@@ -191,23 +143,14 @@ export default function HomeReviewsGallery({ className, locale, reviews }) {
         id="home-review-carousel"
         role="group"
         aria-label={copy.carousel}
-        tabIndex={0}
-        className={`-mx-5 overflow-x-auto overscroll-x-contain px-5 pt-1 pb-3 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:-mx-12 lg:px-12 ${FOCUS}`}
-        onPointerEnter={(event) => {
-          if (event.pointerType === "mouse") setHovered(true);
-        }}
-        onPointerLeave={() => setHovered(false)}
-        onFocus={(event) => setKeyboardFocused(event.currentTarget.matches(":focus-visible"))}
-        onBlur={() => setKeyboardFocused(false)}
-        onTouchStart={accommodateSwipe}
-        onTouchMove={accommodateSwipe}
-        onTouchEnd={accommodateSwipe}
-        onTouchCancel={accommodateSwipe}
+        tabIndex={canLoop ? 0 : undefined}
+        className={canLoop ? `py-1 motion-safe:-mx-5 motion-safe:overflow-x-auto motion-safe:overscroll-x-contain motion-safe:[scrollbar-width:none] sm:motion-safe:-mx-8 lg:motion-safe:-mx-12 ${FOCUS}` : ""}
       >
-        <div className="flex w-max">
-          {canLoop && <ul aria-hidden="true" className={REVIEW_SET}>{cards}</ul>}
-          <ul ref={originalRef} className={REVIEW_SET}>{cards}</ul>
-          {canLoop && <ul aria-hidden="true" className={REVIEW_SET}>{cards}</ul>}
+        <div className={canLoop ? styles.track : undefined} style={canLoop ? { "--review-loop-duration": `${reviews.length * 10}s` } : undefined}>
+          <ul ref={reviewSetRef} className={listClass}>{cards}</ul>
+          {canLoop && [1, 2].map((copyIndex) => (
+            <ul key={copyIndex} aria-hidden="true" className={`${listClass} motion-reduce:hidden`}>{cards}</ul>
+          ))}
         </div>
       </div>
     </section>

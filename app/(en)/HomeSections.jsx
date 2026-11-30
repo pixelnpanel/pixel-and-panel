@@ -23,7 +23,7 @@ const COPY = {
       ["jafeth-velasquez", "Window graphics", "JC Repair Pro logo and service lettering installed on a storefront window", "center"],
       ["jennifer-roebuck", "Vehicle decal", "Custom memorial decal applied to the rear window of a black pickup truck"],
       ["sarah-warren", "Feather flag sample", "Sample yellow feather flag next to a food truck"],
-      ["rolando-gonzalez", "Yard sign sample", "Sample blue and red yard sign on a lawn", "center"],
+      ["rolando-gonzalez", "Wall-mounted Coroplast sign", "House of Rogo sign mounted on the storefront wall", "center", "contain"],
       ["murad-rahman", "Portfolio website", "Homepage of Hasibur Rahman Murad’s portfolio website", "center"],
       ["fateha-afrin", "Business card sample", "Sample cream business cards with copper lettering", "center"],
     ],
@@ -54,7 +54,7 @@ const COPY = {
       ["jafeth-velasquez", "Gráficos para vitrinas", "Logotipo de JC Repair Pro y lista de servicios instalados en la vitrina del local", "center"],
       ["jennifer-roebuck", "Vinilo para vehículos", "Vinilo conmemorativo personalizado en la ventana trasera de una camioneta negra"],
       ["sarah-warren", "Ejemplo de bandera pluma", "Ejemplo de bandera pluma amarilla junto a un camión de comida"],
-      ["rolando-gonzalez", "Ejemplo de letrero para jardín", "Letrero azul y rojo de muestra colocado en el césped", "center"],
+      ["rolando-gonzalez", "Letrero de Coroplast instalado en la pared", "Letrero de House of Rogo instalado en la pared de la fachada", "center", "contain"],
       ["murad-rahman", "Portafolio web", "Página de inicio del portafolio web de Hasibur Rahman Murad", "center"],
       ["fateha-afrin", "Ejemplo de tarjeta de presentación", "Tarjetas de presentación de muestra en color crema con letras color cobre", "center"],
     ],
@@ -78,7 +78,6 @@ const HOME_REVIEW_EXCERPTS = {
 };
 
 const HOME_REVIEW_SAMPLE_IMAGES = {
-  "rolando-gonzalez": "/images/portfolio/yard-sign-qr-campaign-concept.webp",
   "fateha-afrin": "/images/signage/business-cards/business-cards-beaumont-tx.webp",
 };
 

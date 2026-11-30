@@ -1,0 +1,13 @@
+@media (prefers-reduced-motion: no-preference) {
+  .track {
+    display: flex;
+    width: max-content;
+    animation: slide-reviews var(--review-loop-duration) linear infinite;
+  }
+
+  @keyframes slide-reviews {
+    to {
+      transform: translateX(calc(-100% / 3));
+    }
+  }
+}
